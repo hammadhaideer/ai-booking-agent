@@ -1,94 +1,250 @@
-# AI Booking & Support Agent
+# Hengivo Cleaning Enquiry & Booking Request Assistant
 
-A 24/7 AI receptionist that answers customer questions, captures every lead, and books appointments automatically — built as a no-code **n8n** workflow with a reasoning AI Agent, **Google Gemini**, conversation memory, and live data capture.
+A [Hengivo](https://hengivo.com) demonstration project: an n8n-based AI assistant
+that answers cleaning-service questions from approved business information,
+collects customer enquiries and **booking requests**, and saves them to an n8n
+Data Table for the business to review.
+
+The demonstration business used throughout this repository, **Hengivo Cleaning
+Demo**, is entirely fictional. It does not represent, impersonate, or copy any
+real cleaning company.
 
 ![Built with n8n](https://img.shields.io/badge/built%20with-n8n-EA4B71?style=flat-square)
 ![LLM: Google Gemini](https://img.shields.io/badge/LLM-Google%20Gemini-4285F4?style=flat-square)
 ![Stack: no-code](https://img.shields.io/badge/stack-no--code-0D9488?style=flat-square)
-![Status: live & tested](https://img.shields.io/badge/status-live%20%26%20tested-2EA043?style=flat-square)
+![Status: demo](https://img.shields.io/badge/status-demo-2EA043?style=flat-square)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)
-
-![Demo](assets/demo.gif)
 
 ---
 
-## Overview
+## What this product does
 
-Small service businesses — clinics, salons, gyms, coaches — lose customers who message after hours or don't get an instant reply. This project is a working AI assistant that lives on a website, answers questions from a business knowledge base, captures leads, and books appointments into a database on its own. It was built and tested live for a demo dental clinic (*BrightSmile Dental*) and is designed to be re-skinned for any business in under an hour.
+- Answers FAQs about the (fictional) business using **only** the supplied
+  knowledge base — it does not invent information that isn't there.
+- Collects customer cleaning enquiries and booking requests through natural
+  conversation, one question at a time.
+- Saves each completed booking request into an n8n **Data Table** (`Booking
+  Requests`), with a `status` of `Awaiting review`.
+- When it cannot answer a question, offers to capture the visitor's contact
+  details as a lead and saves that to a separate `Leads` Data Table with a
+  `status` of `Needs follow-up`.
+- Tells the customer plainly that the business will confirm availability, scope,
+  and pricing separately — it never claims to confirm a booking itself.
+- Remembers context within a single conversation via short-term memory.
 
-## Features
+## What this product deliberately does not do
 
-- Answers FAQs (hours, services, pricing, location, insurance) grounded strictly in a business knowledge base — no hallucinated details.
-- Captures leads: writes every interested visitor's name and contact to a **Leads** table.
-- Books appointments: collects the details and writes them to a **Bookings** table, then confirms.
-- Remembers context across the conversation via short-term memory.
-- Reasons per message and chooses the right tool — genuine agentic behaviour, not a fixed script.
+This is a demonstration of enquiry capture, not a booking or scheduling system.
+It does **not**:
 
-## Proven working
+- Confirm appointments or bookings, or claim any time slot "is available".
+- Check or integrate with a live calendar.
+- Send automatic reminders or automatic follow-up messages.
+- Hand off to a human in real time, or claim that a human has been notified —
+  no such mechanism is implemented.
+- Include WhatsApp, CRM, or calendar integrations by default.
+- Support multiple languages by default.
+- Guarantee bookings, conversions, response times, or savings.
+- Deploy or "re-skin" itself in under an hour — adapting it for a real business
+  takes real setup and review work (see `docs/COMMERCIAL_DEPLOYMENT_CHECKLIST.md`).
+- Run for free in production — the AI model, hosting, and n8n instance all have
+  real-world usage limits or costs once traffic is more than occasional testing.
+- Handle dental, medical, or any other non-cleaning workflow. The knowledge base
+  and system prompt in this repository are written specifically for a UK
+  residential cleaning business.
 
-This is not a mockup. In a live run, from the single message *"book teeth whitening for Ali Raza, 03001234567, this Friday at 3pm"*, the agent extracted all five fields, called the Save Booking tool, wrote a real row to the Bookings table, and replied:
+See [`docs/VERIFIED_CAPABILITIES.md`](docs/VERIFIED_CAPABILITIES.md) for the full,
+itemised capability list, and [`docs/CLEANING_DEMO_QA.md`](docs/CLEANING_DEMO_QA.md)
+for the test cases that verify these boundaries hold.
 
-> "Done, Ali Raza! Your teeth whitening is booked for Friday at 3:00 PM. You'll get a reminder — please arrive 10 minutes early."
+**The product promise:** the assistant collects and stores the customer's request.
+The business reviews it and confirms availability, scope, and pricing separately.
 
-![Booking saved to the database](assets/bookings-table.png)
+## Demonstrated customer journey
+
+1. Visitor opens the chat. The assistant greets them simply, e.g. "Hello. How can
+   we help with your cleaning request?"
+2. The assistant answers any questions it can from the knowledge base (supported
+   services, what a booking request is, etc.).
+3. If the visitor wants to make a request, the assistant collects, one at a time:
+   `full_name`, `contact`, `service`, `postcode`, `property_details`,
+   `preferred_date`, `preferred_time`, and any `notes`.
+4. Once it has enough information, the assistant saves the request with status
+   `Awaiting review` and replies with wording equivalent to: "Thanks — your
+   request has been saved. The team will contact you to confirm availability and
+   pricing."
+5. If the assistant can't answer a question (e.g. exact pricing, whether a date is
+   free, an undocumented policy), it says so plainly and offers to save the
+   visitor's details as a lead with status `Needs follow-up`.
+6. If saving a request fails, the assistant does **not** claim it was saved — it
+   gives a brief, non-technical response asking the visitor to try again or
+   contact the business directly.
+
+Full test scripts, including edge cases (ambiguous dates, prompt-injection
+attempts, requests to confirm a booking, storage failure), are documented in
+[`docs/CLEANING_DEMO_QA.md`](docs/CLEANING_DEMO_QA.md).
 
 ## Architecture
 
 ```mermaid
 flowchart LR
     U[Website chat widget] -->|message| T[Chat Trigger]
-    T --> A[AI Agent]
+    T --> A[Cleaning Enquiry & Booking Request Agent]
     A -->|reasons with| G[Google Gemini]
     A -->|remembers via| M[Conversation Memory]
     A -->|tool: Save Lead| L[(Leads · Data Table)]
-    A -->|tool: Save Booking| B[(Bookings · Data Table)]
+    A -->|tool: Save Booking Request| B[(Booking Requests · Data Table)]
     A -->|streams reply| U
 ```
 
-The AI Agent decides, on every message, whether to answer from the knowledge base, save a lead, or book an appointment — then calls the matching tool. That reasoning-plus-tool-use loop is what makes it an agent rather than a chatbot.
+On every message, the agent decides whether to answer from the knowledge base,
+save a lead, or save a booking request, then calls the matching tool. Full
+node-by-node detail: [`docs/architecture.md`](docs/architecture.md).
 
 ## Tech stack
 
 | Layer | Choice |
 |---|---|
 | Orchestration | n8n (Cloud or self-hosted) |
-| Language model | Google Gemini (free tier via AI Studio) |
+| Language model | Google Gemini |
 | Memory | n8n Simple Memory (window buffer) |
-| Data capture | n8n Data Tables (no external database, no OAuth) |
-| Front-end | n8n hosted chat / embeddable website widget |
+| Data capture | n8n Data Tables (built into n8n — no external database, no OAuth) |
+| Front-end | n8n hosted chat, or an embeddable website widget |
 
-## Getting started
+## Prerequisites
+
+- An n8n instance (Cloud or self-hosted) with Data Tables and LangChain nodes
+  available.
+- A Google Gemini API key.
+- No other paid service, calendar, CRM, or messaging account is required to run
+  this demo as shipped.
+
+## Safe setup instructions
+
+The exported workflow JSON contains no real credentials, table IDs, or personal
+data — only obvious `REPLACE_WITH_...` placeholders. You must:
 
 1. Import `workflow/n8n-booking-agent.json` into n8n.
-2. Add a free Google Gemini API key ([AI Studio](https://aistudio.google.com/apikey)) to the Gemini node.
-3. Create two Data Tables — `Leads` and `Bookings` — and point the Save Lead / Save Booking tools at them.
-4. Open the chat, run the scripts in `docs/test-conversations.md`, and watch rows appear.
+2. Create your own Google Gemini credential in n8n and attach it to the **Google
+   Gemini Model** node (it ships pointing at a placeholder credential name).
+3. Create two Data Tables in your own n8n instance — see schema below — and point
+   the **Save Lead** / **Save Booking Request** tool nodes at your own table IDs
+   by picking them from the dropdown (the JSON ships with
+   `REPLACE_WITH_LEADS_TABLE_ID` / `REPLACE_WITH_BOOKING_REQUESTS_TABLE_ID`
+   placeholders).
+4. Run the test cases in [`docs/CLEANING_DEMO_QA.md`](docs/CLEANING_DEMO_QA.md) and
+   confirm rows land correctly.
 
 Full walkthrough: [`docs/setup-guide.md`](docs/setup-guide.md).
+
+## Required Data Table schema
+
+**`Booking Requests`**
+
+| Column | Type | Notes |
+|---|---|---|
+| `full_name` | string | |
+| `contact` | string | Phone number or email |
+| `service` | string | One of the supported services |
+| `postcode` | string | |
+| `property_details` | string | Whatever the visitor volunteers |
+| `preferred_date` | string | |
+| `preferred_time` | string | |
+| `notes` | string | |
+| `status` | string | e.g. `Awaiting review` |
+
+**`Leads`**
+
+| Column | Type | Notes |
+|---|---|---|
+| `name` | string | |
+| `contact` | string | |
+| `question` | string | The original unanswered question |
+| `notes` | string | |
+| `status` | string | e.g. `Needs follow-up` |
+
+## Replacing the fictional demo information with a real client's
+
+1. Replace `knowledge-base/hengivo-cleaning-demo-faq.md` with the client's real,
+   **written-approved** business information (see
+   `docs/COMMERCIAL_DEPLOYMENT_CHECKLIST.md` — approval must happen before this
+   step, not after).
+2. In the AI Agent system message, update `{{AGENT_NAME}}`, `{{BUSINESS_NAME}}`,
+   `{{BUSINESS_LOCATION}}`, and `{{BUSINESS_CONTACT}}` (see
+   `agent/system-prompt.md`).
+3. Point the Save Lead / Save Booking Request tools at the client's own Data
+   Tables.
+4. Re-run every test case in `docs/CLEANING_DEMO_QA.md` against the client's real
+   configuration before showing it to them.
+5. Do not add live calendar checks, automatic reminders, CRM sync, or WhatsApp
+   without also updating the system prompt, the README, and
+   `docs/VERIFIED_CAPABILITIES.md` to reflect what is genuinely implemented and
+   verified — an unverified claim is worse than no claim.
+
+## Testing
+
+See [`docs/CLEANING_DEMO_QA.md`](docs/CLEANING_DEMO_QA.md) for the full documented
+test suite (14 cases, including edge cases and adversarial prompts). All test
+cases in this repository were reviewed statically against the system prompt and
+workflow JSON; see that document for exactly which checks were static review
+versus a live n8n run.
+
+There is also a lightweight, dependency-free repository validator that checks
+JSON validity, personal-identity strings, leftover dental/BrightSmile wording,
+contradictory Google Sheets wording, prohibited claims, required contact
+details, workflow field/terminology consistency, and obvious secrets:
+
+```bash
+node scripts/validate-repo.mjs
+```
+
+It exits non-zero if any check fails. Run it before every commit.
+
+## Privacy and production-readiness cautions
+
+- This repository is a **demonstration**, not a production-ready product. Do not
+  point it at real customer data without completing
+  `docs/COMMERCIAL_DEPLOYMENT_CHECKLIST.md` first.
+- Conversation content and any personal data collected (name, contact details,
+  postcode) will be sent to Google's Gemini API and stored in your n8n Data
+  Tables. Review Google's and your n8n host's data-handling terms before using
+  real customer data.
+- This project does not implement consent capture, data retention limits, access
+  controls, or a privacy notice — these are the deploying business's
+  responsibility. See `docs/COMMERCIAL_DEPLOYMENT_CHECKLIST.md`.
+- The materials in this repository are **not legal advice**.
 
 ## Repository structure
 
 ```
 ai-booking-agent/
-├── assets/                       Demo video, GIF, and screenshots
-├── agent/system-prompt.md        The agent's instructions (the reusable IP)
-├── knowledge-base/               Demo business knowledge
-├── workflow/n8n-booking-agent.json   Importable n8n workflow
-└── docs/                         Architecture, setup, test scripts, client playbook
+├── assets/                              Repository media (see assets/README.md)
+├── agent/system-prompt.md               The agent's instructions
+├── knowledge-base/                      Fictional demo business knowledge
+├── workflow/n8n-booking-agent.json      Importable n8n workflow
+├── scripts/validate-repo.mjs            Repository validator (see Testing)
+└── docs/
+    ├── architecture.md                  Node-by-node technical detail
+    ├── setup-guide.md                   Step-by-step import and configuration
+    ├── client-playbook.md               Adapting this demo for a real client
+    ├── test-conversations.md            Quick manual demo scripts
+    ├── VERIFIED_CAPABILITIES.md         What is and is not implemented
+    ├── CLEANING_DEMO_QA.md              Full documented test suite
+    └── COMMERCIAL_DEPLOYMENT_CHECKLIST.md  Checklist before any real launch
 ```
 
-## Roadmap
+## About Hengivo
 
-- [x] FAQ answering, lead capture, and booking (live)
-- [ ] Google Calendar availability check before booking
-- [ ] WhatsApp channel
-- [ ] Multilingual (English / Urdu / Chinese) with automatic language detection
-- [ ] Analytics: leads per day and booking conversion rate
+Built by [Hengivo](https://hengivo.com) — AI assistants, business automation, and
+custom software for growing businesses.
 
-## About
-
-Built by Hammad — AI automation and agent developer, available for custom AI assistant builds for small businesses. Contact: hammadhaideerr@gmail.com
+- Website: [hengivo.com](https://hengivo.com)
+- Email: [hello@hengivo.com](mailto:hello@hengivo.com)
+- LinkedIn: [linkedin.com/company/hengivo](https://www.linkedin.com/company/hengivo/)
+- GitHub: [github.com/hengivo](https://github.com/hengivo)
 
 ## License
 
-Released under the MIT License. See [`LICENSE`](LICENSE).
+Released under the MIT License. See [`LICENSE`](LICENSE). See the final report
+delivered alongside this branch for a plain-English note on what MIT permits and
+its commercial implications for this repository.

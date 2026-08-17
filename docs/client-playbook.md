@@ -1,41 +1,57 @@
-# Client Playbook — Turn This Repo Into Money
+# Adapting This Demo for a Real Client
 
-This project is a **template**. Every paying client is the same build with their info swapped in. Here's how to sell it and deliver it fast.
+This repository is a demonstration built around a fictional business (Hengivo
+Cleaning Demo). Turning it into something used by a real UK cleaning company is
+a real piece of work, not a one-hour reskin — treat it accordingly.
 
-## Re-skin for a new client in under an hour
-1. Copy `knowledge-base/brightsmile-dental-faq.md` → replace with the client's real info (hours, services, prices, FAQs). **This is 90% of the customization.**
-2. In the AI Agent system message, change `AGENT_NAME`, `BUSINESS_NAME`, `BUSINESS_TYPE`, `BUSINESS_LOCATION`.
-3. Point the Google Sheets tools at a fresh sheet for that client.
-4. Run the 4 test scripts. Record a personalized demo with *their* business name. Send it.
+## What genuinely changes per client
 
-That personalized demo video — before they've paid — is what closes the deal.
+1. Replace `knowledge-base/hengivo-cleaning-demo-faq.md` with the client's real
+   business information, **only after they have approved it in writing** — see
+   `docs/COMMERCIAL_DEPLOYMENT_CHECKLIST.md`, which must be completed before
+   launch.
+2. Update the system prompt placeholders in `agent/system-prompt.md`
+   (`{{AGENT_NAME}}`, `{{BUSINESS_NAME}}`, `{{BUSINESS_LOCATION}}`,
+   `{{BUSINESS_CONTACT}}`).
+3. Point the **Save Lead** / **Save Booking Request** tools at Data Tables the
+   client owns or that Hengivo manages under a clear, agreed arrangement — see
+   the credential-ownership section of the deployment checklist.
+4. Re-run every test case in `docs/CLEANING_DEMO_QA.md` against the client's real
+   configuration.
 
-## What to charge (2026 market rates)
-| Package | Price | What's included |
-|---|---|---|
-| Pilot (first 1–2 clients only) | $100 | Full build, in exchange for a testimonial + case-study rights |
-| Standard setup | $500–900 | Build, deploy, embed on their site, 1 revision |
-| + Monthly retainer | $75–150/mo | Hosting help, knowledge-base updates, tweaks |
-| Add-ons | +$150–400 | WhatsApp channel, Google Calendar sync, multilingual |
+## What does not change without a real conversation with the client
 
-**Your path to $2,000:** 1 pilot ($100) → 1 standard ($700) → 1 standard ($900) → two retainers running a few months (~$300). That's the plan.
+Do not silently add capability the workflow doesn't have. If a client wants any
+of the following, it requires new work, new credentials or paid services, and
+updated documentation and testing — not a checkbox:
 
-## The pitch (sell the outcome, not the tech)
-> "Businesses lose customers who message after hours or don't get an instant reply. I'll set up an AI assistant on your site that answers questions 24/7 and books appointments automatically — so you stop losing those leads. Here's a 90-second demo I built for your business: [link]. Want me to set it up?"
+- Live calendar availability checking
+- Automatic reminders or follow-up messages
+- CRM integration
+- WhatsApp as a channel
+- Multilingual support
+- Any claim of guaranteed bookings, conversion, or response time
 
-Never say "GPT-4", "n8n", or "LLM" to a client. Say **booked appointments** and **leads you'd have lost**.
+If you build one of these for a client, update `docs/VERIFIED_CAPABILITIES.md`,
+the README, and the system prompt to describe it accurately, and add test cases
+covering it to `docs/CLEANING_DEMO_QA.md`. An unverified capability claim is a
+liability, not a selling point.
 
-## Who to pitch first
-1. **Warm network** (fastest): businesses you know in Pakistan / via WeChat. Offer the $100 pilot.
-2. **Upwork**: apply to "chatbot", "n8n", "AI assistant", "automation" jobs. Lead with the demo link.
-3. **Cold email**: local clinics, salons, gyms, coaches with a website but no live chat. 10/day, plain text, about their problem.
+## Talking to a prospective client honestly
 
-## Delivery checklist (so every client is a finished job — no more half-done)
-- [ ] Knowledge base filled from client's real info
-- [ ] All 4 test scripts pass
-- [ ] Embedded on their site (or a demo page)
-- [ ] Client shown how rows land in their sheet
-- [ ] Loom walkthrough + handoff sent
-- [ ] Asked for a testimonial
+Describe what the assistant actually does: it answers questions from the
+information they give it, and it collects booking requests into a table they can
+review — it does not book appointments or check their calendar. Being accurate
+about this up front avoids a client discovering the gap after launch, which is a
+worse outcome for the relationship than a more modest initial pitch.
 
-Finish the checklist every time. Finished work → testimonials → the next, bigger client.
+## Before showing anyone a demo
+
+- [ ] Knowledge base filled from the client's real, approved information (or,
+      for a prospective-client demo, clearly still using the fictional Hengivo
+      Cleaning Demo data)
+- [ ] All test cases in `docs/CLEANING_DEMO_QA.md` pass
+- [ ] The client understands this is a booking-**request** tool, not a booking
+      or scheduling system
+- [ ] `docs/COMMERCIAL_DEPLOYMENT_CHECKLIST.md` reviewed, with any items that
+      apply to this deployment actioned

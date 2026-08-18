@@ -23,11 +23,15 @@ real cleaning company.
   knowledge base — it does not invent information that isn't there.
 - Collects customer cleaning enquiries and booking requests through natural
   conversation, one question at a time.
-- Saves each completed booking request into an n8n **Data Table** (`Booking
-  Requests`), with a `status` of `Awaiting review`.
-- When it cannot answer a question, offers to capture the visitor's contact
-  details as a lead and saves that to a separate `Leads` Data Table with a
-  `status` of `Needs follow-up`.
+- Saves a booking request into an n8n **Data Table** (`Booking Requests`) only
+  once all seven essential fields are present and reasonably usable — it never
+  saves an incomplete request, and never invents or placeholders a missing
+  field. Every saved row gets a fixed, workflow-assigned `status` of
+  `Awaiting review` — the customer and the language model never set this value.
+- When it cannot answer a question, or a visitor cannot complete a booking
+  request, offers to capture the visitor's contact details as a lead and saves
+  that to a separate `Leads` Data Table. Every saved lead row gets a fixed,
+  workflow-assigned `status` of `Needs follow-up`.
 - Tells the customer plainly that the business will confirm availability, scope,
   and pricing separately — it never claims to confirm a booking itself.
 - Remembers context within a single conversation via short-term memory.
@@ -47,11 +51,16 @@ It does **not**:
 - Guarantee bookings, conversions, response times, or savings.
 - Deploy or "re-skin" itself in under an hour — adapting it for a real business
   takes real setup and review work (see `docs/COMMERCIAL_DEPLOYMENT_CHECKLIST.md`).
-- Run for free in production — the AI model, hosting, and n8n instance all have
-  real-world usage limits or costs once traffic is more than occasional testing.
 - Handle dental, medical, or any other non-cleaning workflow. The knowledge base
   and system prompt in this repository are written specifically for a UK
   residential cleaning business.
+- Perform deterministic, code-level validation of contact details or postcodes —
+  field checks are prompt-level language-model judgement, not a technical
+  validator (see `agent/system-prompt.md`).
+
+**Cost:** this project is not free to run in production. Testing and production
+costs depend entirely on the user's own n8n hosting plan and their Google
+Gemini API usage — neither is provided or subsidised by this repository.
 
 See [`docs/VERIFIED_CAPABILITIES.md`](docs/VERIFIED_CAPABILITIES.md) for the full,
 itemised capability list, and [`docs/CLEANING_DEMO_QA.md`](docs/CLEANING_DEMO_QA.md)
@@ -66,16 +75,23 @@ The business reviews it and confirms availability, scope, and pricing separately
    we help with your cleaning request?"
 2. The assistant answers any questions it can from the knowledge base (supported
    services, what a booking request is, etc.).
-3. If the visitor wants to make a request, the assistant collects, one at a time:
-   `full_name`, `contact`, `service`, `postcode`, `property_details`,
-   `preferred_date`, `preferred_time`, and any `notes`.
-4. Once it has enough information, the assistant saves the request with status
-   `Awaiting review` and replies with wording equivalent to: "Thanks — your
-   request has been saved. The team will contact you to confirm availability and
-   pricing."
-5. If the assistant can't answer a question (e.g. exact pricing, whether a date is
-   free, an undocumented policy), it says so plainly and offers to save the
-   visitor's details as a lead with status `Needs follow-up`.
+3. If the visitor wants to make a request, the assistant collects, one at a
+   time, the seven **essential** fields: `full_name`, `contact`, `service`,
+   `postcode`, `property_details`, `preferred_date`, `preferred_time` — plus
+   the **optional** `notes` field if the visitor volunteers anything extra.
+   `status` is never asked of the visitor; it is assigned by the workflow, not
+   the assistant or the customer.
+4. Only once all seven essential fields are present and reasonably usable does
+   the assistant save the request — it gets a fixed `status` of `Awaiting
+   review` — and reply with wording equivalent to: "Thanks — your request has
+   been saved. The team will contact you to confirm availability and pricing."
+   If the visitor refuses or can't provide an essential field, no booking
+   request is saved; the assistant explains this and, if a usable name and
+   contact exist, offers to capture what's been given as a lead instead.
+5. If the assistant can't answer a question (e.g. exact pricing, whether a date
+   is free, an undocumented policy), it says so plainly and offers to save the
+   visitor's details as a lead, which gets a fixed `status` of `Needs
+   follow-up`.
 6. If saving a request fails, the assistant does **not** claim it was saved — it
    gives a brief, non-technical response asking the visitor to try again or
    contact the business directly.
@@ -141,27 +157,27 @@ Full walkthrough: [`docs/setup-guide.md`](docs/setup-guide.md).
 
 **`Booking Requests`**
 
-| Column | Type | Notes |
-|---|---|---|
-| `full_name` | string | |
-| `contact` | string | Phone number or email |
-| `service` | string | One of the supported services |
-| `postcode` | string | |
-| `property_details` | string | Whatever the visitor volunteers |
-| `preferred_date` | string | |
-| `preferred_time` | string | |
-| `notes` | string | |
-| `status` | string | e.g. `Awaiting review` |
+| Column | Type | Who supplies it | Notes |
+|---|---|---|---|
+| `full_name` | string | Customer (essential) | |
+| `contact` | string | Customer (essential) | Phone number or email |
+| `service` | string | Customer (essential) | One of the five supported services |
+| `postcode` | string | Customer (essential) | |
+| `property_details` | string | Customer (essential) | Whatever the visitor volunteers |
+| `preferred_date` | string | Customer (essential) | |
+| `preferred_time` | string | Customer (essential) | |
+| `notes` | string | Customer (optional) | May be empty |
+| `status` | string | **Workflow (fixed)** | Always the literal `Awaiting review` — never set by the customer or the language model |
 
 **`Leads`**
 
-| Column | Type | Notes |
-|---|---|---|
-| `name` | string | |
-| `contact` | string | |
-| `question` | string | The original unanswered question |
-| `notes` | string | |
-| `status` | string | e.g. `Needs follow-up` |
+| Column | Type | Who supplies it | Notes |
+|---|---|---|---|
+| `name` | string | Customer | |
+| `contact` | string | Customer | |
+| `question` | string | Customer | The original unanswered question |
+| `notes` | string | Customer (optional) | |
+| `status` | string | **Workflow (fixed)** | Always the literal `Needs follow-up` — never set by the customer or the language model |
 
 ## Replacing the fictional demo information with a real client's
 
@@ -184,15 +200,18 @@ Full walkthrough: [`docs/setup-guide.md`](docs/setup-guide.md).
 ## Testing
 
 See [`docs/CLEANING_DEMO_QA.md`](docs/CLEANING_DEMO_QA.md) for the full documented
-test suite (14 cases, including edge cases and adversarial prompts). All test
+test suite (22 cases, including edge cases and adversarial prompts). All test
 cases in this repository were reviewed statically against the system prompt and
 workflow JSON; see that document for exactly which checks were static review
 versus a live n8n run.
 
 There is also a lightweight, dependency-free repository validator that checks
-JSON validity, personal-identity strings, leftover dental/BrightSmile wording,
-contradictory Google Sheets wording, prohibited claims, required contact
-details, workflow field/terminology consistency, and obvious secrets:
+JSON validity, personal-identity strings (including in `LICENSE`), leftover
+dental/BrightSmile wording, contradictory Google Sheets wording, prohibited
+claims, wording that describes production use as costing nothing with no
+qualification, required contact details, that both Data Table `status` values
+are fixed literals rather than AI-generated, that incomplete-request language
+hasn't regressed, workflow field/terminology consistency, and obvious secrets:
 
 ```bash
 node scripts/validate-repo.mjs
@@ -245,6 +264,9 @@ custom software for growing businesses.
 
 ## License
 
-Released under the MIT License. See [`LICENSE`](LICENSE). See the final report
-delivered alongside this branch for a plain-English note on what MIT permits and
-its commercial implications for this repository.
+Released under the MIT License. See [`LICENSE`](LICENSE). MIT is a permissive
+licence: it allows anyone who obtains this repository to use, copy, modify, and
+even resell it, with no obligation beyond keeping the copyright notice. If this
+project is intended to remain protected Hengivo commercial IP rather than an
+openly reusable sample, that is a licensing decision for Hengivo to make
+separately — this file does not currently restrict reuse.

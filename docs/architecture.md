@@ -25,15 +25,23 @@ Short-term memory so the agent remembers earlier turns in the same conversation
 across page reloads with a new session.
 
 **5. Save Lead** — `Data Table Tool` → inserts a row into the **Leads** table.
-Called when the knowledge base cannot answer a visitor's question. Connects via
-**`ai_tool`**. The agent fills the fields (`name`, `contact`, `question`,
-`notes`, `status`) with `$fromAI(...)`.
+Called when the knowledge base cannot answer a visitor's question, or a visitor
+cannot complete a booking request. Connects via **`ai_tool`**. The agent fills
+`name`, `contact`, `question`, and `notes` with `$fromAI(...)`. The `status`
+column is **not** filled by the agent — the node's column mapping sets it to
+the fixed literal `"Needs follow-up"` directly, so every row gets the same
+value regardless of what the model or visitor says.
 
 **6. Save Booking Request** — `Data Table Tool` → inserts a row into the
-**Booking Requests** table. Called once the agent has enough information about
-the visitor's cleaning request. Fields: `full_name`, `contact`, `service`,
-`postcode`, `property_details`, `preferred_date`, `preferred_time`, `notes`,
-`status`.
+**Booking Requests** table. Called only once the agent has all seven essential
+fields. The agent fills `full_name`, `contact`, `service`, `postcode`,
+`property_details`, `preferred_date`, and `preferred_time` (essential) plus
+`notes` (optional) with `$fromAI(...)`. As with Save Lead, `status` is **not**
+an agent-filled field — the column mapping sets it to the fixed literal
+`"Awaiting review"` directly in the node's parameters
+(`columns.value.status`), not via a `$fromAI(...)` expression. This means the
+value cannot be influenced by the conversation at all, even if the model
+tried — it is a structural guarantee, not only a prompt instruction.
 
 ## Why Data Tables, not Google Sheets
 
@@ -76,4 +84,10 @@ not imply capabilities the workflow doesn't have.
 - The Gemini model call and the Data Table writes can each fail independently.
   The system prompt instructs the agent not to claim success if the save tool
   did not succeed, but this depends on the model correctly interpreting a tool
-  error — see `docs/CLEANING_DEMO_QA.md` test case 10 for how this is verified.
+  error — see `docs/CLEANING_DEMO_QA.md` test case 15 for how this is verified.
+- Field validation (a plausible contact shape, a plausible UK postcode, a
+  specific date/time, a non-empty essential field) happens entirely inside the
+  language model's reasoning, per the system prompt. There is no separate
+  validation node, regex, or schema check in the workflow itself — the
+  `status` field is the one exception, which is fixed at the node level rather
+  than left to the model (see nodes 5 and 6 above).

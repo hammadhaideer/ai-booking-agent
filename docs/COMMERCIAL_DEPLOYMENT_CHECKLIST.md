@@ -66,7 +66,7 @@ collected data.
 - [ ] Every case in `docs/CLEANING_DEMO_QA.md` has been re-run against the
       client's real configuration (real knowledge base, real Data Tables) and
       passes.
-- [ ] The storage-failure test (case 10) has been run deliberately, not
+- [ ] The storage-failure test (case 15) has been run deliberately, not
       skipped, and the assistant's failure response has been reviewed.
 
 ## 8. Failure handling

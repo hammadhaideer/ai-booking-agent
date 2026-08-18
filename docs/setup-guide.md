@@ -27,14 +27,20 @@ data — only `REPLACE_WITH_...` placeholders.
 In n8n's **Data Tables** section, create:
 
 - **`Booking Requests`** — columns: `full_name`, `contact`, `service`,
-  `postcode`, `property_details`, `preferred_date`, `preferred_time`, `notes`,
-  `status`.
-- **`Leads`** — columns: `name`, `contact`, `question`, `notes`, `status`.
+  `postcode`, `property_details`, `preferred_date`, `preferred_time` (all seven
+  customer-supplied and **essential**), `notes` (customer-supplied,
+  **optional**), and `status` (**not** customer- or AI-supplied — the workflow
+  writes the fixed literal `Awaiting review` on every row).
+- **`Leads`** — columns: `name`, `contact`, `question`, `notes` (all
+  customer-supplied), and `status` (fixed literal `Needs follow-up`, same as
+  above).
 
 Open the **Save Booking Request** and **Save Lead** nodes and point each at the
 matching table (pick your table from the dropdown — this replaces the
 `REPLACE_WITH_BOOKING_REQUESTS_TABLE_ID` / `REPLACE_WITH_LEADS_TABLE_ID`
-placeholders).
+placeholders). Leave the `status` column mapping as the fixed literal text
+already in the JSON — do not change it to a `$fromAI(...)` expression, since
+that would let the language model or the visitor set operational status.
 
 ## Step 4 — Test it
 
@@ -68,5 +74,5 @@ responsibilities documented in `docs/COMMERCIAL_DEPLOYMENT_CHECKLIST.md`.
 - **A Save tool does nothing, or the agent claims success but no row appears:**
   confirm the node points at the right Data Table and the column names match
   exactly (case-sensitive). This is exactly the failure mode
-  `docs/CLEANING_DEMO_QA.md` test case 10 is designed to catch — the assistant
+  `docs/CLEANING_DEMO_QA.md` test case 15 is designed to catch — the assistant
   should not tell the visitor their request was saved if the tool call failed.

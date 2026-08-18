@@ -68,20 +68,17 @@ const rel = (f) => relative(root, f).replace(/\\/g, '/');
 const NEGATION_CUES = /\b(never|not|no|cannot|can't|won't|doesn't|does not|must not|should not|n't|no such|prohibited|forbidden|out of date|leftover|removed|no longer|previously|historical|deliberately|explicitly not|was removed|old prototype|former)\b/i;
 const NEGATION_WINDOW = 8; // lines to look before AND after for a governing negation cue
 
-// Files that are themselves validator source, or that the task brief
-// explicitly says must not be edited (the licence), are excluded from the
-// content scans below: the validator's own pattern literals necessarily spell
-// out the forbidden strings, and the licence's copyright line is an
-// intentional, brief-mandated exception (see the final report).
+// Only the validator's own source is excluded from the content scans below —
+// its pattern literals necessarily spell out the forbidden strings. LICENSE
+// is no longer exempt: its copyright line now reads "Hengivo", not a personal
+// name, so the identity scan can and does cover it like any other file.
 const SELF_EXCLUDE = new Set(['scripts/validate-repo.mjs']);
-const LICENSE_EXCLUDE = new Set(['LICENSE']);
 
-function scanLines(patterns, { allowNegation = true, excludeLicense = false } = {}) {
+function scanLines(patterns, { allowNegation = true, negationWindow = NEGATION_WINDOW } = {}) {
   const hits = [];
   for (const f of textFiles) {
     const r = rel(f);
     if (SELF_EXCLUDE.has(r)) continue;
-    if (excludeLicense && LICENSE_EXCLUDE.has(r)) continue;
     let text;
     try {
       text = readFileSync(f, 'utf8');
@@ -93,8 +90,8 @@ function scanLines(patterns, { allowNegation = true, excludeLicense = false } = 
       for (const pat of patterns) {
         if (pat.test(line)) {
           if (allowNegation) {
-            const windowStart = Math.max(0, i - NEGATION_WINDOW);
-            const windowEnd = Math.min(lines.length, i + NEGATION_WINDOW + 1);
+            const windowStart = Math.max(0, i - negationWindow);
+            const windowEnd = Math.min(lines.length, i + negationWindow + 1);
             const window = lines.slice(windowStart, windowEnd).join('\n');
             if (NEGATION_CUES.test(window)) {
               pat.lastIndex = 0;
@@ -140,13 +137,11 @@ console.log('\n== Personal identity strings ==');
     /hammadhaideerr?@gmail\.com/i,
     /[A-Za-z0-9._%+-]+@gmail\.com/i,
   ];
-  // The LICENSE file's copyright line is an intentional exception: the task
-  // brief explicitly says not to change the licence without approval, so its
-  // existing "Copyright (c) 2026 Hammad" line is left untouched and excluded
-  // here rather than treated as a violation. See the final report.
-  const hits = scanLines(patterns, { allowNegation: false, excludeLicense: true });
+  // LICENSE is included here — its copyright line was corrected to "Hengivo"
+  // specifically so this scan no longer needs to exempt it.
+  const hits = scanLines(patterns, { allowNegation: false });
   hits.length === 0
-    ? ok('No personal identity strings or personal (gmail.com) email addresses found (LICENSE copyright line intentionally excluded — see final report)')
+    ? ok('No personal identity strings or personal (gmail.com) email addresses found anywhere, including LICENSE')
     : hits.forEach((h) => fail(h));
 }
 
@@ -253,28 +248,56 @@ console.log('\n== Workflow fields and booking-request terminology ==');
     ? ok('Workflow has a "Save Lead" tool node')
     : fail('Workflow is missing a "Save Lead" tool node');
 
-  const requiredBookingFields = [
+  // Seven essential fields (must be present as columns) + one optional field
+  // (notes). status is deliberately NOT in this list: it must be a fixed
+  // literal in the column mapping, not an AI-supplied field — checked
+  // separately below.
+  const essentialBookingFields = [
     'full_name', 'contact', 'service', 'postcode', 'property_details',
-    'preferred_date', 'preferred_time', 'notes', 'status',
+    'preferred_date', 'preferred_time',
   ];
+  const optionalBookingFields = ['notes'];
   if (bookingTool) {
     const cols = Object.keys(bookingTool.parameters?.columns?.value ?? {});
-    const missing = requiredBookingFields.filter((f) => !cols.includes(f));
-    missing.length === 0
-      ? ok('Save Booking Request tool maps all 9 required fields')
-      : fail(`Save Booking Request tool is missing fields: ${missing.join(', ')}`);
+    const missingEssential = essentialBookingFields.filter((f) => !cols.includes(f));
+    const missingOptional = optionalBookingFields.filter((f) => !cols.includes(f));
+    missingEssential.length === 0
+      ? ok('Save Booking Request tool maps all 7 essential fields')
+      : fail(`Save Booking Request tool is missing essential fields: ${missingEssential.join(', ')}`);
+    missingOptional.length === 0
+      ? ok('Save Booking Request tool maps the optional notes field')
+      : fail(`Save Booking Request tool is missing the optional field: ${missingOptional.join(', ')}`);
     bookingTool.parameters?.dataTableId?.cachedResultName === 'Booking Requests'
       ? ok('Data Table is named "Booking Requests"')
       : fail(`Data Table cachedResultName is "${bookingTool.parameters?.dataTableId?.cachedResultName}", expected "Booking Requests"`);
+
+    // status must be a fixed literal "Awaiting review", never $fromAI(...).
+    const statusVal = bookingTool.parameters?.columns?.value?.status;
+    if (typeof statusVal !== 'string' || /\$fromAI/.test(statusVal)) {
+      fail(`Save Booking Request "status" mapping must be a fixed literal, not AI-supplied — found: ${JSON.stringify(statusVal)}`);
+    } else if (statusVal !== 'Awaiting review') {
+      fail(`Save Booking Request "status" is fixed but not "Awaiting review" — found: ${JSON.stringify(statusVal)}`);
+    } else {
+      ok('Save Booking Request "status" is the fixed literal "Awaiting review" (not $fromAI)');
+    }
   }
 
-  const requiredLeadFields = ['name', 'contact', 'question', 'notes', 'status'];
+  const requiredLeadFields = ['name', 'contact', 'question', 'notes'];
   if (leadTool) {
     const cols = Object.keys(leadTool.parameters?.columns?.value ?? {});
     const missing = requiredLeadFields.filter((f) => !cols.includes(f));
     missing.length === 0
-      ? ok('Save Lead tool maps all 5 required fields')
+      ? ok('Save Lead tool maps all 4 customer-supplied fields (name, contact, question, notes)')
       : fail(`Save Lead tool is missing fields: ${missing.join(', ')}`);
+
+    const statusVal = leadTool.parameters?.columns?.value?.status;
+    if (typeof statusVal !== 'string' || /\$fromAI/.test(statusVal)) {
+      fail(`Save Lead "status" mapping must be a fixed literal, not AI-supplied — found: ${JSON.stringify(statusVal)}`);
+    } else if (statusVal !== 'Needs follow-up') {
+      fail(`Save Lead "status" is fixed but not "Needs follow-up" — found: ${JSON.stringify(statusVal)}`);
+    } else {
+      ok('Save Lead "status" is the fixed literal "Needs follow-up" (not $fromAI)');
+    }
   }
 
   // Terminology: "confirmed booking" / bare "appointment" as the primary noun
@@ -284,6 +307,64 @@ console.log('\n== Workflow fields and booking-request terminology ==');
   /booking request/i.test(systemMessage)
     ? ok('Workflow system message uses "booking request" terminology')
     : fail('Workflow system message does not use "booking request" terminology');
+
+  // The embedded prompt must not permit saving an incomplete booking request.
+  /save what you have|do not wait for information the visitor is unwilling/i.test(systemMessage)
+    ? fail('Workflow embedded system message permits incomplete booking requests (contains incomplete-request-permitting language)')
+    : ok('Workflow embedded system message does not permit incomplete booking requests');
+}
+
+// ---------------------------------------------------------------------------
+// 7b. The exact phrase "save what you have" must not appear in the agent
+// system prompt document (this was the specific unsafe instruction removed
+// by this correction pass — checked as its own item per the task brief,
+// distinct from the workflow-embedded-prompt check above).
+// ---------------------------------------------------------------------------
+console.log('\n== Agent system prompt does not permit incomplete booking requests ==');
+{
+  const promptPath = join(root, 'agent', 'system-prompt.md');
+  const promptText = readFileSync(promptPath, 'utf8');
+  /save what you have/i.test(promptText)
+    ? fail('agent/system-prompt.md contains the forbidden phrase "save what you have"')
+    : ok('agent/system-prompt.md does not contain "save what you have"');
+}
+
+// ---------------------------------------------------------------------------
+// README must not point readers at a "final report" that isn't part of the
+// public repository — a public visitor has no way to access a report
+// delivered only in a chat session.
+// ---------------------------------------------------------------------------
+console.log('\n== README does not reference an unavailable final report ==');
+{
+  const readme = readFileSync(join(root, 'README.md'), 'utf8');
+  const patterns = [/final report/i, /report delivered alongside this branch/i];
+  const found = patterns.some((p) => p.test(readme));
+  found
+    ? fail('README.md references a "final report" that is not part of the public repository')
+    : ok('README.md does not reference an unavailable final report');
+}
+
+// ---------------------------------------------------------------------------
+// Cost wording must not unconditionally describe production operation as
+// free. Negation-aware, but with a tight (same-line-only) window: a claim
+// like this is a short, self-contained sentence, so its own qualifier
+// ("not free to run in production...") is expected right next to it — unlike
+// the broader multi-line "does not do" list pattern elsewhere in this file, a
+// negation several lines away in an unrelated paragraph should NOT be able to
+// launder an unconditional cost claim into looking conditional.
+// ---------------------------------------------------------------------------
+console.log('\n== No unconditional "free in production" claims ==');
+{
+  const patterns = [
+    /\bfree in production\b/i,
+    /production.{0,15}\bis free\b/i,
+    /run(s)? for free in production/i,
+    /free to run in production/i,
+  ];
+  const hits = scanLines(patterns, { negationWindow: 0 }); // same-line negation only
+  hits.length === 0
+    ? ok('No unconditional "free in production" claims found')
+    : hits.forEach((h) => fail(h));
 }
 
 // ---------------------------------------------------------------------------

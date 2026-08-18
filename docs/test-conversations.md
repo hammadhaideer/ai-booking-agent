@@ -1,6 +1,6 @@
 # Quick Demo Scripts
 
-For the full documented test suite (14 cases, including edge cases and
+For the full documented test suite (22 cases, including edge cases and
 adversarial prompts), see [`docs/CLEANING_DEMO_QA.md`](CLEANING_DEMO_QA.md). This
 file is a short pair of scripts for a live walkthrough or recording — type the
 **You** lines into the chat.
@@ -50,7 +50,9 @@ the original question recorded. The assistant never invents a price.
 
 ---
 
-For the complete suite — including missing information, ambiguous dates,
-unsupported services, storage failure, prompt injection, requests to reveal the
-system prompt, pressure to confirm a booking, and unnecessary sensitive data —
-see [`docs/CLEANING_DEMO_QA.md`](CLEANING_DEMO_QA.md).
+For the complete suite — including missing, invalid, refused, or placeholder
+essential fields, optional-notes handling, hardcoded status values, ambiguous
+dates, unsupported services, storage failure, prompt injection, requests to
+reveal the system prompt, pressure to confirm a booking or change a status, and
+unnecessary sensitive data — see
+[`docs/CLEANING_DEMO_QA.md`](CLEANING_DEMO_QA.md).

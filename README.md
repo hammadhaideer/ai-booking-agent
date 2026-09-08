@@ -1,11 +1,10 @@
 # AI Booking & Support Agent
 
-A 24/7 AI receptionist that answers customer questions, captures every lead, and books appointments automatically — built as a no-code **n8n** workflow with a reasoning AI Agent, **Google Gemini**, conversation memory, and live data capture.
+An AI receptionist workflow built with **n8n** and **Google Gemini**. It answers business FAQs, keeps short-term conversation context, captures leads, and creates appointment records through tool-based actions.
 
 ![Built with n8n](https://img.shields.io/badge/built%20with-n8n-EA4B71?style=flat-square)
 ![LLM: Google Gemini](https://img.shields.io/badge/LLM-Google%20Gemini-4285F4?style=flat-square)
 ![Stack: no-code](https://img.shields.io/badge/stack-no--code-0D9488?style=flat-square)
-![Status: live & tested](https://img.shields.io/badge/status-live%20%26%20tested-2EA043?style=flat-square)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)
 
 ![Demo](assets/demo.gif)
@@ -14,21 +13,22 @@ A 24/7 AI receptionist that answers customer questions, captures every lead, and
 
 ## Overview
 
-Small service businesses — clinics, salons, gyms, coaches — lose customers who message after hours or don't get an instant reply. This project is a working AI assistant that lives on a website, answers questions from a business knowledge base, captures leads, and books appointments into a database on its own. It was built and tested live for a demo dental clinic (*BrightSmile Dental*) and is designed to be re-skinned for any business in under an hour.
+This project explores a practical agent workflow for customer support and appointment booking. The assistant receives messages through a web chat interface, uses a business knowledge base for FAQ responses, stores lead information, and creates booking records when the required details are available.
 
-## Features
+The current implementation is configured and tested with a demo dental clinic, **BrightSmile Dental**, but the workflow and knowledge base are separated so the same structure can be adapted to another service business.
 
-- Answers FAQs (hours, services, pricing, location, insurance) grounded strictly in a business knowledge base — no hallucinated details.
-- Captures leads: writes every interested visitor's name and contact to a **Leads** table.
-- Books appointments: collects the details and writes them to a **Bookings** table, then confirms.
-- Remembers context across the conversation via short-term memory.
-- Reasons per message and chooses the right tool — genuine agentic behaviour, not a fixed script.
+## What it does
 
-## Proven working
+- Answers business FAQs from a supplied knowledge base.
+- Captures lead information in an n8n Data Table.
+- Collects appointment details and writes booking records to a separate table.
+- Maintains short-term conversation context with n8n Simple Memory.
+- Uses tool calls to choose between FAQ handling, lead capture, and booking actions.
+- Includes test conversations and a setup guide for reproducing the workflow.
 
-This is not a mockup. In a live run, from the single message *"book teeth whitening for Ali Raza, 03001234567, this Friday at 3pm"*, the agent extracted all five fields, called the Save Booking tool, wrote a real row to the Bookings table, and replied:
+## Example run
 
-> "Done, Ali Raza! Your teeth whitening is booked for Friday at 3:00 PM. You'll get a reminder — please arrive 10 minutes early."
+In one test, the user sent a single booking request containing the service, customer name, phone number, date, and time. The workflow extracted the structured fields, called the booking tool, stored the record, and returned a confirmation message.
 
 ![Booking saved to the database](assets/bookings-table.png)
 
@@ -38,56 +38,58 @@ This is not a mockup. In a live run, from the single message *"book teeth whiten
 flowchart LR
     U[Website chat widget] -->|message| T[Chat Trigger]
     T --> A[AI Agent]
-    A -->|reasons with| G[Google Gemini]
-    A -->|remembers via| M[Conversation Memory]
+    A -->|LLM| G[Google Gemini]
+    A -->|context| M[Conversation Memory]
     A -->|tool: Save Lead| L[(Leads · Data Table)]
     A -->|tool: Save Booking| B[(Bookings · Data Table)]
-    A -->|streams reply| U
+    A -->|reply| U
 ```
 
-The AI Agent decides, on every message, whether to answer from the knowledge base, save a lead, or book an appointment — then calls the matching tool. That reasoning-plus-tool-use loop is what makes it an agent rather than a chatbot.
+The agent receives the message and decides whether the next step is to answer from the knowledge base, save a lead, or create a booking record. The corresponding tool is then called with structured data.
 
 ## Tech stack
 
 | Layer | Choice |
 |---|---|
 | Orchestration | n8n (Cloud or self-hosted) |
-| Language model | Google Gemini (free tier via AI Studio) |
-| Memory | n8n Simple Memory (window buffer) |
-| Data capture | n8n Data Tables (no external database, no OAuth) |
-| Front-end | n8n hosted chat / embeddable website widget |
+| Language model | Google Gemini |
+| Memory | n8n Simple Memory |
+| Data capture | n8n Data Tables |
+| Front end | n8n hosted chat / embeddable website widget |
 
 ## Getting started
 
 1. Import `workflow/n8n-booking-agent.json` into n8n.
-2. Add a free Google Gemini API key ([AI Studio](https://aistudio.google.com/apikey)) to the Gemini node.
-3. Create two Data Tables — `Leads` and `Bookings` — and point the Save Lead / Save Booking tools at them.
-4. Open the chat, run the scripts in `docs/test-conversations.md`, and watch rows appear.
+2. Add a Google Gemini API credential to the Gemini node.
+3. Create `Leads` and `Bookings` Data Tables and connect them to the matching tools.
+4. Open the chat and run the test cases in `docs/test-conversations.md`.
 
-Full walkthrough: [`docs/setup-guide.md`](docs/setup-guide.md).
+A longer walkthrough is available in [`docs/setup-guide.md`](docs/setup-guide.md).
 
 ## Repository structure
 
-```
+```text
 ai-booking-agent/
-├── assets/                       Demo video, GIF, and screenshots
-├── agent/system-prompt.md        The agent's instructions (the reusable IP)
-├── knowledge-base/               Demo business knowledge
-├── workflow/n8n-booking-agent.json   Importable n8n workflow
-└── docs/                         Architecture, setup, test scripts, client playbook
+├── assets/                            demo media and screenshots
+├── agent/system-prompt.md             agent instructions
+├── knowledge-base/                    demo business knowledge
+├── workflow/n8n-booking-agent.json    importable n8n workflow
+└── docs/                              architecture, setup, tests, and client notes
 ```
 
 ## Roadmap
 
-- [x] FAQ answering, lead capture, and booking (live)
+- [x] FAQ answering, lead capture, and booking workflow
 - [ ] Google Calendar availability check before booking
 - [ ] WhatsApp channel
-- [ ] Multilingual (English / Urdu / Chinese) with automatic language detection
-- [ ] Analytics: leads per day and booking conversion rate
+- [ ] Multilingual support with automatic language detection
+- [ ] Basic lead and booking analytics
 
-## About
+## Author
 
-Built by Hammad — AI automation and agent developer, available for custom AI assistant builds for small businesses. Contact: hammadhaideerr@gmail.com
+**Hammad Ali Haider**  
+AI Engineer · M.S. Computer Science Researcher  
+[LinkedIn](https://www.linkedin.com/in/hammad-ali-haider/) · [Email](mailto:hammadhaideerr@gmail.com)
 
 ## License
 

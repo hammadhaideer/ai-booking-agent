@@ -2,10 +2,6 @@
 
 An AI receptionist workflow built with **n8n** and **Google Gemini**. It answers business FAQs, keeps short-term conversation context, captures leads, and creates appointment records through tool-based actions.
 
-![Built with n8n](https://img.shields.io/badge/built%20with-n8n-EA4B71?style=flat-square)
-![LLM: Google Gemini](https://img.shields.io/badge/LLM-Google%20Gemini-4285F4?style=flat-square)
-![Stack: no-code](https://img.shields.io/badge/stack-no--code-0D9488?style=flat-square)
-![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)
 
 ![Demo](assets/demo.gif)
 
@@ -57,14 +53,25 @@ The agent receives the message and decides whether the next step is to answer fr
 | Data capture | n8n Data Tables |
 | Front end | n8n hosted chat / embeddable website widget |
 
+## Implementation boundary
+
+The exported workflow contains six nodes: Chat Trigger, AI Agent, Gemini model, ten-message Simple Memory, Save Lead, and Save Booking. Both tools insert rows into n8n Data Tables. A saved booking is a recorded appointment request; the workflow has no calendar availability check, conflict prevention, reminder sender, or automated human notification. A conversational confirmation must not be treated as evidence that those actions occurred.
+
+The FAQ text is embedded in the agent node's `systemMessage`. Editing only `knowledge-base/brightsmile-dental-faq.md` or `agent/system-prompt.md` does not update that exported prompt automatically. Synchronize the live node and export when adapting the demo.
+
 ## Getting started
 
 1. Import `workflow/n8n-booking-agent.json` into n8n.
 2. Add a Google Gemini API credential to the Gemini node.
 3. Create `Leads` and `Bookings` Data Tables and connect them to the matching tools.
-4. Open the chat and run the test cases in `docs/test-conversations.md`.
+4. Confirm the model named in the export is available to your Gemini account, or select a supported model in n8n. Provider pricing, quotas, and model availability vary.
+5. Open the chat and run the test cases in `docs/test-conversations.md` using synthetic contact details. Inspect inserted rows and execution logs; example dialogue is an intended behavior, not an automated test result.
 
 A longer walkthrough is available in [`docs/setup-guide.md`](docs/setup-guide.md).
+
+No exact n8n application version or dependency lockfile is recorded. The workflow declares individual node type versions; import compatibility must be checked against your installation. This documentation review does not establish a new live execution or production deployment.
+
+Use n8n credential storage for the Gemini key and configure the two table-ID placeholders after import. Public chat messages are processed by n8n and the configured model provider; use synthetic data for this demo and review consent, retention, and access before collecting real customer information.
 
 ## Repository structure
 
@@ -87,8 +94,8 @@ ai-booking-agent/
 
 ## Author
 
-**Hammad Ali Haider**  
-AI Engineer · M.S. Computer Science Researcher  
+**Hammad Ali Haider**
+MSc Researcher in Computer Science · Xinjiang University
 [LinkedIn](https://www.linkedin.com/in/hammad-ali-haider/) · [Email](mailto:hammadhaideerr@gmail.com)
 
 ## License
